@@ -1,53 +1,33 @@
 import type { Request, Response } from "express";
+import type { RequestWithUser } from "../middleware/auth";
 
-import type { User } from "../types/types";
+import prisma from "../lib/prisma";
 
-export const USERS: User[] = [
-    {
-        id: "1",
-        name: "Alice Johnson",
-        email: "alice.johnson@example.com",
-    },
-    {
-        id: "2",
-        name: "Bob Smith",
-        email: "bob.smith@example.com",
-    },
-    {
-        id: "3",
-        name: "Charlie Brown",
-        email: "charlie.brown@example.com",
-    },
-    {
-        id: "4",
-        name: "Diana Prince",
-        email: "diana.prince@example.com",
-    },
-    {
-        id: "5",
-        name: "Ethan Miller",
-        email: "ethan.miller@example.com",
-    },
-];
+export async function getUsers(req: Request, res: Response) {
+    const users = await prisma.user.findMany({
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+        },
+    });
 
-type UserParams = {
-    id: string;
-};
-
-type CreateUserBody = {
-    name: string;
-    email: string;
-};
-
-export function getUsers(req: Request, res: Response) {
-    res.json({ data: USERS });
+    res.json({ data: users });
 }
 
-export function getUserById(
-    req: Request<UserParams>,
-    res: Response
-) {
-    const user = USERS.find((u) => u.id === req.params.id);
+export async function getUserById(req: Request, res: Response) {
+    const { id } = req.params;
+
+    const user = await prisma.user.findUnique({
+        where: { id },
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+        },
+    });
 
     if (!user) {
         return res.status(404).json({ error: "User not found" });
@@ -56,23 +36,22 @@ export function getUserById(
     res.json({ data: user });
 }
 
-export function createUser(
-    req: Request<{}, {}, CreateUserBody>,
-    res: Response
-) {
-    const { name, email } = req.body;
+export async function getMe(req: Request, res: Response) {
+    const userReq = req as RequestWithUser;
 
-    if (!name || !email) {
-        return res.status(400).json({ error: "Name and email are required" });
+    const user = await prisma.user.findUnique({
+        where: { id: userReq.user.id },
+        select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+        },
+    });
+
+    if (!user) {
+        return res.status(404).json({ error: "User not found" });
     }
 
-    const newUser: User = {
-        id: crypto.randomUUID(),
-        name,
-        email,
-    };
-
-    USERS.push(newUser);
-
-    res.status(201).json({ data: newUser });
+    res.json({ data: user });
 }
