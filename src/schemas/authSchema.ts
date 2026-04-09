@@ -27,5 +27,14 @@ export const loginSchema = z.object({
         .max(16, "Password should be between 8 and 16 characters"),
 });
 
+export const requestPasswordResetSchema = z.object({
+    email: z.string().email(),
+});
+
+export const resetPasswordSchema = z.object({
+    token: z.string().min(1),
+    password: z.string().min(8),
+});
+
 export type RegisterDTO = z.infer<typeof registerSchema>;
 export type LoginDTO = z.infer<typeof loginSchema>;

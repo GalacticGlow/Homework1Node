@@ -1,4 +1,5 @@
 import express from "express";
+import path from "path";
 
 import bookRoutes from "./bookRoutes";
 import userRoutes from "./userRoutes";
@@ -11,5 +12,6 @@ router.use("/books", bookRoutes);
 router.use("/users", userRoutes);
 router.use("/loans", loanRoutes);
 router.use("/auth", authRoutes)
+router.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 export default router;
