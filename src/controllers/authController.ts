@@ -10,6 +10,10 @@ import prisma from "../lib/prisma";
 
 import CONFIG from "../config";
 
+import { RequestPasswordResetDTO, ResetPasswordDTO } from "../types/resetPasswordType";
+
+import {sendMail} from "../utils/sendMail";
+
 export async function registerController(
     req: Request<{}, {}, RegisterDTO>,
     res: Response,
@@ -78,3 +82,63 @@ export async function loginController(
         },
     });
 }
+
+export const requestPasswordReset = async (req: Request, res: Response) => {
+    const { email } = req.body as RequestPasswordResetDTO;
+
+    const user = await prisma.user.findUnique({ where: { email } });
+
+    let token: string | undefined;
+    let resetUrl: string | undefined;
+
+    if (user) {
+        token = jwt.sign(
+            { email: user.email },
+            process.env.JWT_SECRET!,
+            { expiresIn: process.env.RESET_TOKEN_EXPIRES_IN || "15m" }
+        );
+
+        resetUrl = `http://localhost:8080/auth/reset-password?token=${token}`;
+
+        await sendMail({
+            to: user.email,
+            from: process.env.SENDER_EMAIL!,
+            subject: "Скидання пароля",
+            text: `Щоб скинути пароль, перейдіть за посиланням: ${resetUrl}`,
+            html: `<p>Щоб скинути пароль, натисніть <a href="${resetUrl}">тут</a></p>`,
+        });
+    }
+
+    return res.json({
+        message: "Якщо вказаний email зареєстрований, лист з інструкціями надіслано.",
+        resetUrl
+    });
+};
+
+export const resetPassword = async (req: Request, res: Response) => {
+    const { token, password } = req.body as ResetPasswordDTO;
+    console.log("BODY:", req.body);
+
+    if (!token || !password) {
+        return res.status(400).json({ error: "Token and password are required" });
+    }
+
+    try {
+        const payload = jwt.verify(token, process.env.JWT_SECRET!) as { email: string };
+        const user = await prisma.user.findUnique({ where: { email: payload.email } });
+
+        if (!user) {
+            return res.status(400).json({ error: "Невалідний токен." });
+        }
+
+        const passwordHash = await bcrypt.hash(password, 10);
+        await prisma.user.update({
+            where: { email: payload.email },
+            data: { passwordHash },
+        });
+
+        return res.json({ message: "Пароль успішно змінено." });
+    } catch (err) {
+        return res.status(400).json({ error: "Токен протермінований або невірний." });
+    }
+};
